@@ -16,21 +16,44 @@ const LORE_ENTRIES = [
 
 export function ArcadeLore() {
   const [index, setIndex] = useState(0);
+  const [displayedText, setDisplayedText] = useState("");
 
   // Pick a random lore immediately on mount so it's fresh every time
   useEffect(() => {
     setIndex(Math.floor(Math.random() * LORE_ENTRIES.length));
   }, []);
 
-  // Cycle lore every 10 seconds
+  // Cycle lore every 12 seconds
   useEffect(() => {
     const interval = setInterval(() => {
       setIndex((prev) => (prev + 1) % LORE_ENTRIES.length);
-    }, 10000);
+    }, 12000); // Wait 12 seconds per lore to give time to stream and read
     return () => clearInterval(interval);
   }, []);
 
   const current = LORE_ENTRIES[index];
+
+  // Typewriter streaming effect
+  useEffect(() => {
+    setDisplayedText(""); // Clear previous text
+    let i = 0;
+    
+    // Add a slight delay before typing starts to let the modal fade in
+    const startDelay = setTimeout(() => {
+      const typingInterval = setInterval(() => {
+        if (i < current.text.length) {
+          setDisplayedText(current.text.substring(0, i + 1));
+          i++;
+        } else {
+          clearInterval(typingInterval);
+        }
+      }, 30); // 30ms per character for that retro terminal feel
+
+      return () => clearInterval(typingInterval);
+    }, 800); // 800ms delay
+
+    return () => clearTimeout(startDelay);
+  }, [current.text]);
 
   return (
     <div className="absolute bottom-12 left-0 right-0 max-w-[600px] mx-auto text-center px-6 z-30 pointer-events-none">
@@ -41,13 +64,18 @@ export function ArcadeLore() {
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           exit={{ opacity: 0, y: -15, filter: "blur(8px)" }}
           transition={{ duration: 1.5, ease: "easeInOut" }}
-          className="px-6 py-4 rounded-xl bg-[var(--surface-glass)]/60 border border-[var(--border-subtle)] backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
+          className="px-6 py-4 rounded-xl bg-[var(--surface-glass)]/60 border border-[var(--border-subtle)] backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.5)] min-h-[100px] flex flex-col justify-center"
         >
           <div className="text-[var(--secondary)] text-[10px] font-bold tracking-[4px] uppercase mb-2 drop-shadow-[0_0_5px_var(--secondary)]">
             Log: {current.title}
           </div>
-          <div className="text-[var(--text-muted)] text-[12px] leading-relaxed font-mono">
-            {current.text}
+          <div className="text-[var(--text-muted)] text-[12px] leading-relaxed font-mono text-left">
+            {displayedText}
+            <motion.span
+              animate={{ opacity: [1, 0] }}
+              transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }}
+              className="inline-block w-2 h-[1em] ml-[2px] bg-[var(--secondary)] align-middle"
+            />
           </div>
         </motion.div>
       </AnimatePresence>
