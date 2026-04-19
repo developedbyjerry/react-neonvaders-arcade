@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { NeonButton } from "./ui/NeonButton";
+import { ArcadeLore } from "./ui/ArcadeLore";
 
 interface GameProps {
   onScore: (score: number) => void;
@@ -22,6 +23,7 @@ export function Game({ onScore, onGameOver, onLivesChange, onGameStateChange, on
   // React UI State layered over the canvas
   const [gameState, setGameState] = useState<"start" | "playing" | "gameover">("start");
   const [level, setLevel] = useState(1);
+  const [isPaused, setIsPaused] = useState(false);
 
   // Sync state changes upward for the music player to read
   useEffect(() => {
@@ -46,6 +48,7 @@ export function Game({ onScore, onGameOver, onLivesChange, onGameStateChange, on
     score: 0,
     lives: 3,
     reqId: 0,
+    isPaused: false,
   });
 
   const initAliens = useCallback(() => {
@@ -74,6 +77,7 @@ export function Game({ onScore, onGameOver, onLivesChange, onGameStateChange, on
   }, [level]);
 
   const startGame = useCallback(() => {
+    setIsPaused(false);
     engine.current.score = 0;
     engine.current.lives = 3;
     engine.current.player.x = CANVAS_WIDTH / 2 - 20;
@@ -342,9 +346,11 @@ export function Game({ onScore, onGameOver, onLivesChange, onGameStateChange, on
     };
 
     const loop = () => {
-      update();
+      if (!engine.current.isPaused) {
+        update();
+        if (gameState === 'playing') draw();
+      }
       if(gameState === 'playing') {
-        draw();
         engine.current.reqId = requestAnimationFrame(loop);
       }
     };
@@ -385,6 +391,27 @@ export function Game({ onScore, onGameOver, onLivesChange, onGameStateChange, on
     };
   }, []);
 
+  // Handle Pause Key
+  useEffect(() => {
+    const handlePauseKey = (e: KeyboardEvent) => {
+      if ((e.code === "Escape" || e.code === "KeyP" || e.code === "Enter") && gameState === "playing") {
+         setIsPaused((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handlePauseKey);
+    return () => window.removeEventListener("keydown", handlePauseKey);
+  }, [gameState]);
+
+  // Sync Pause State with Engine
+  useEffect(() => {
+    engine.current.isPaused = isPaused;
+  }, [isPaused]);
+
+  const quitGame = () => {
+    setIsPaused(false);
+    setGameState("start");
+  };
+
   return (
     <>
       <canvas
@@ -395,18 +422,38 @@ export function Game({ onScore, onGameOver, onLivesChange, onGameStateChange, on
       />
       
       {gameState === "start" && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pb-24 bg-black/60 backdrop-blur-sm">
           <h2 className="text-4xl text-glow-secondary text-[var(--secondary)] font-bold mb-8 tracking-widest font-mono">
             READY TO DEFEND?
           </h2>
-          <NeonButton onClick={startGame} className="text-xl px-8 py-4">
+          <NeonButton onClick={startGame} className="text-xl px-8 py-4 z-10">
             START GAME
           </NeonButton>
+          <ArcadeLore />
+        </div>
+      )}
+
+      {gameState === "playing" && isPaused && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/50 backdrop-blur-md">
+          <h2 className="text-4xl text-glow-primary text-[var(--primary)] font-bold mb-8 tracking-widest font-mono">
+            SYSTEM PAUSED
+          </h2>
+          <div className="flex flex-col gap-6">
+            <NeonButton onClick={() => setIsPaused(false)} className="text-xl px-12 py-4">
+              RESUME
+            </NeonButton>
+            <button 
+              onClick={quitGame}
+              className="text-lg font-mono tracking-widest text-[var(--secondary)] border border-[var(--secondary)] px-8 py-3 rounded-md hover:bg-[var(--secondary)] hover:text-[#09041a] transition-all"
+            >
+              ABORT MISSION
+            </button>
+          </div>
         </div>
       )}
 
       {gameState === "gameover" && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pb-24 bg-black/80 backdrop-blur-md">
           <h2 className="text-6xl text-[var(--primary)] text-glow-primary font-black mb-4 tracking-[0.2em] transform -skew-x-6">
             GAME OVER
           </h2>
@@ -416,6 +463,7 @@ export function Game({ onScore, onGameOver, onLivesChange, onGameStateChange, on
           <NeonButton onClick={startGame} className="text-xl px-8 py-4">
             PLAY AGAIN
           </NeonButton>
+          <ArcadeLore />
         </div>
       )}
     </>
