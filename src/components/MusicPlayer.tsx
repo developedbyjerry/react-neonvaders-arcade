@@ -14,6 +14,7 @@ export function MusicPlayer({ gameState, level }: { gameState?: string, level?: 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTrackIndex, setCurrentTrackIndex] = useState(1); // Default to chill (index 1)
   const [manualOverride, setManualOverride] = useState(false);
+  const [userDidPause, setUserDidPause] = useState(false); // Track if user explicitly paused
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [hasError, setHasError] = useState(false);
@@ -28,11 +29,30 @@ export function MusicPlayer({ gameState, level }: { gameState?: string, level?: 
 
   const currentTrack = TRACKS[currentTrackIndex];
 
-  // Auto-switch track based on Game state (unless manually overridden)
+  // 1. Auto-play upon first user interaction (click/keydown anywhere)
+  useEffect(() => {
+    const handleFirstInteraction = () => {
+      if (!isPlaying && !userDidPause && !hasError) {
+        setIsPlaying(true);
+      }
+      window.removeEventListener("click", handleFirstInteraction);
+      window.removeEventListener("keydown", handleFirstInteraction);
+    };
+
+    window.addEventListener("click", handleFirstInteraction);
+    window.addEventListener("keydown", handleFirstInteraction);
+
+    return () => {
+      window.removeEventListener("click", handleFirstInteraction);
+      window.removeEventListener("keydown", handleFirstInteraction);
+    };
+  }, [isPlaying, userDidPause, hasError]);
+
+  // 2. Auto-switch track based on Game state (unless manually overridden)
   useEffect(() => {
     if (manualOverride) return;
 
-    let targetIndex = 1; // Chill by default (Index 1)
+    let targetIndex = 1; // Menu/Game Over uses Chill track (Index 1)
     if (gameState === "playing") {
       targetIndex = (level && level >= 4) ? 2 : 0; // Boss (Index 2) or Action (Index 0)
     }
@@ -42,6 +62,13 @@ export function MusicPlayer({ gameState, level }: { gameState?: string, level?: 
       setHasError(false); // Reset error state on track change
     }
   }, [gameState, level, manualOverride, currentTrackIndex]);
+
+  // 3. Ensure music starts when game starts if it was somehow blocked
+  useEffect(() => {
+    if (gameState === "playing" && !isPlaying && !userDidPause && !hasError) {
+      setIsPlaying(true);
+    }
+  }, [gameState, isPlaying, userDidPause, hasError]);
 
   // Apply volume globally and persist
   useEffect(() => {
@@ -88,12 +115,14 @@ export function MusicPlayer({ gameState, level }: { gameState?: string, level?: 
     if (isPlaying) {
       activeAudio.pause();
       setIsPlaying(false);
+      setUserDidPause(true); // User explicitly turned it off, respect their choice
     } else {
       activeAudio.play().catch(e => {
         console.warn("Audio playback blocked:", e);
         setIsPlaying(false);
       });
       setIsPlaying(true);
+      setUserDidPause(false); // User turned it back on
     }
   };
 
@@ -101,12 +130,20 @@ export function MusicPlayer({ gameState, level }: { gameState?: string, level?: 
     setManualOverride(true);
     setHasError(false);
     setCurrentTrackIndex((prev) => (prev + 1) % TRACKS.length);
+    if (!isPlaying) {
+       setIsPlaying(true); // Automatically play if they start skipping tracks
+       setUserDidPause(false);
+    }
   };
 
   const handlePrev = () => {
     setManualOverride(true);
     setHasError(false);
     setCurrentTrackIndex((prev) => (prev === 0 ? TRACKS.length - 1 : prev - 1));
+    if (!isPlaying) {
+       setIsPlaying(true); // Automatically play if they start skipping tracks
+       setUserDidPause(false);
+    }
   };
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
