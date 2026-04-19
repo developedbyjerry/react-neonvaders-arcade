@@ -1,0 +1,6 @@
+{
+  "name": "NeonVaders",
+  "description": "An 80s Vaporwave Space Invaders arcade game built with React, Tailwind CSS, and Framer Motion. Features a custom HTML5 Canvas rendering engine and seamless Synthwave audio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
